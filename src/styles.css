@@ -1038,7 +1038,120 @@ input {
 }
 
 .modal-illustration-wrap {
-  margin-bottom: 14px;
+  margin-bottom: 12px;
+}
+
+/* Unified Interactive Coach & Timer Stage */
+.coach-stage {
+  background: linear-gradient(155deg, #eefcfa 0%, #f0f9ff 100%);
+  border: 1.5px solid #bfeae6;
+  border-radius: 22px;
+  padding: 14px;
+  margin-bottom: 16px;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.coach-stage.is-running {
+  border-color: var(--accent-primary);
+  box-shadow: 0 12px 26px -14px rgba(14, 165, 164, 0.45);
+}
+
+.coach-stage.is-completed {
+  border-color: #fdba74;
+  background: linear-gradient(155deg, #fffaf2 0%, #eefcfa 100%);
+}
+
+.coach-status-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.coach-cue-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 11px;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid #d1ebe8;
+  color: var(--text-secondary);
+  font-size: 0.78rem;
+  font-weight: 700;
+  min-width: 0;
+}
+
+.coach-cue-pill.is-live {
+  background: #ffffff;
+  border-color: var(--accent-primary);
+  color: var(--accent-primary-dark);
+  box-shadow: 0 4px 12px -6px rgba(14, 165, 164, 0.35);
+}
+
+.coach-live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #94a3b8;
+  flex-shrink: 0;
+}
+
+.coach-cue-pill.is-live .coach-live-dot {
+  background: var(--accent-coral);
+  animation: coachPulse 1.1s ease-in-out infinite;
+}
+
+.coach-rep-badge {
+  flex-shrink: 0;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(135deg, #ff8a5b, #f97316);
+  color: #ffffff;
+  font-size: 0.76rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.timer-clock-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.pace-toggle {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.pace-btn {
+  border: 1px solid #c5e6e3;
+  background: rgba(255, 255, 255, 0.85);
+  color: var(--text-secondary);
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+}
+
+.pace-btn.is-active {
+  background: var(--accent-sky);
+  border-color: var(--accent-sky);
+  color: #ffffff;
+}
+
+@keyframes coachPulse {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.35);
+    opacity: 0.65;
+  }
 }
 
 .metrics-grid {

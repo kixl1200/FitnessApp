@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   CheckCircle2,
   Clock,
@@ -14,7 +14,11 @@ import {
 import { BodyPartId, Exercise } from '../types/fitness';
 import { BODY_PART_MAP } from '../data/bodyParts';
 import { DIFFICULTY_LABELS } from '../data/exercises';
-import { ExerciseIllustration } from './ExerciseIllustration';
+import {
+  ExerciseIllustration,
+  LeadStatus,
+  POSE_LEAD_CONFIG,
+} from './ExerciseIllustration';
 
 interface ExerciseDetailModalProps {
   exercise: Exercise | null;
@@ -24,7 +28,10 @@ interface ExerciseDetailModalProps {
 
 function playGentleChime() {
   try {
-    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext: typeof AudioContext })
+        .webkitAudioContext;
     if (!AudioCtx) return;
     const ctx = new AudioCtx();
     const now = ctx.currentTime;
@@ -56,6 +63,14 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
   const [remaining, setRemaining] = useState(30);
   const [running, setRunning] = useState(false);
   const [completed, setCompleted] = useState(false);
+  const [resetSignal, setResetSignal] = useState(0);
+  const [pace, setPace] = useState<'slow' | 'normal'>('normal');
+  const [leadStatus, setLeadStatus] = useState<LeadStatus>({
+    cue: '',
+    phaseIndex: 0,
+    cycleCount: 0,
+    progress: 0,
+  });
 
   useEffect(() => {
     if (!exercise) return;
@@ -63,6 +78,13 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
     setRemaining(exercise.timerSeconds);
     setRunning(false);
     setCompleted(false);
+    setResetSignal((s) => s + 1);
+    setLeadStatus({
+      cue: POSE_LEAD_CONFIG[exercise.pose].restLabel,
+      phaseIndex: 0,
+      cycleCount: 0,
+      progress: 0,
+    });
   }, [exercise]);
 
   useEffect(() => {
@@ -97,9 +119,14 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
     return () => window.clearInterval(id);
   }, [running]);
 
+  const handleLeadUpdate = useCallback((status: LeadStatus) => {
+    setLeadStatus(status);
+  }, []);
+
   if (!exercise) return null;
 
   const bodyPart = BODY_PART_MAP[exercise.bodyPartId];
+  const poseConfig = POSE_LEAD_CONFIG[exercise.pose];
   const progress = duration > 0 ? ((duration - remaining) / duration) * 100 : 0;
 
   const handleSelectDuration = (sec: number) => {
@@ -107,12 +134,14 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
     setRemaining(sec);
     setRunning(false);
     setCompleted(false);
+    setResetSignal((s) => s + 1);
   };
 
   const handleToggleTimer = () => {
     if (remaining === 0) {
       setRemaining(duration);
       setCompleted(false);
+      setResetSignal((s) => s + 1);
       setRunning(true);
     } else {
       setRunning((prev) => !prev);
@@ -123,6 +152,7 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
     setRunning(false);
     setCompleted(false);
     setRemaining(duration);
+    setResetSignal((s) => s + 1);
   };
 
   const formattedTime = `${String(Math.floor(remaining / 60)).padStart(2, '0')}:${String(
@@ -174,48 +204,51 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
           <p className="modal-english">{exercise.englishName}</p>
           <p className="modal-summary">{exercise.summary}</p>
 
-          <div className="modal-illustration-wrap">
-            <ExerciseIllustration
-              pose={exercise.pose}
-              accentColor={bodyPart.accentColor}
-              size="lg"
-            />
-          </div>
+          {/* Unified Interactive Motion Coach + Timer Stage */}
+          <section
+            className={`coach-stage ${running ? 'is-running' : ''} ${
+              completed ? 'is-completed' : ''
+            }`}
+            aria-label="モーションガイドとタイマー"
+          >
+            {/* Live rhythm cue bar */}
+            <div className="coach-status-bar">
+              <div className={`coach-cue-pill ${running ? 'is-live' : ''}`}>
+                <span className="coach-live-dot" aria-hidden="true" />
+                <span>
+                  {completed
+                    ? 'セット完了！お疲れさまでした'
+                    : running
+                    ? leadStatus.cue
+                    : poseConfig.restLabel}
+                </span>
+              </div>
 
-          {/* Key metrics */}
-          <div className="metrics-grid">
-            <div className="metric-box">
-              <div className="metric-label">
-                <Repeat size={14} />
-                <span>目安の回数・時間</span>
-              </div>
-              <div className="metric-value">{exercise.reps}</div>
+              {running && !poseConfig.isHold && (
+                <span className="coach-rep-badge" aria-live="polite">
+                  {leadStatus.cycleCount + 1}回目
+                </span>
+              )}
             </div>
-            <div className="metric-box">
-              <div className="metric-label">
-                <Clock size={14} />
-                <span>セット数 / 所要目安</span>
-              </div>
-              <div className="metric-value">
-                {exercise.sets}
-                <span className="metric-sub"> / 約{exercise.estimatedMinutes}分</span>
-              </div>
-            </div>
-            <div className="metric-box metric-box-wide">
-              <div className="metric-label">
-                <Dumbbell size={14} />
-                <span>必要な道具</span>
-              </div>
-              <div className="metric-value">{exercise.equipment}</div>
-            </div>
-          </div>
 
-          {/* Handy inline guide timer */}
-          <section className="timer-card" aria-label="ガイドタイマー">
+            {/* Animated SVG Figure */}
+            <div className="modal-illustration-wrap">
+              <ExerciseIllustration
+                pose={exercise.pose}
+                accentColor={bodyPart.accentColor}
+                size="lg"
+                isAnimating={running}
+                resetSignal={resetSignal}
+                paceMultiplier={pace === 'slow' ? 0.72 : 1}
+                onLeadUpdate={handleLeadUpdate}
+              />
+            </div>
+
+            {/* Timer & Controls right below the animated illustration */}
             <div className="timer-top">
               <div className="timer-title-wrap">
-                <Timer size={18} />
-                <span>ガイドタイマー</span>
+                <Timer size={16} />
+                <span>タイマー＆ペース</span>
               </div>
               <div className="timer-presets">
                 {[30, 45, 60].map((sec) => (
@@ -232,8 +265,28 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
             </div>
 
             <div className="timer-main">
-              <div className={`timer-clock ${completed ? 'is-done' : ''}`}>
-                {completed ? 'お疲れさま！' : formattedTime}
+              <div className="timer-clock-group">
+                <div className={`timer-clock ${completed ? 'is-done' : ''}`}>
+                  {completed ? 'お疲れさま！' : formattedTime}
+                </div>
+                <div className="pace-toggle" role="group" aria-label="動きのペース">
+                  <button
+                    type="button"
+                    aria-pressed={pace === 'slow'}
+                    className={`pace-btn ${pace === 'slow' ? 'is-active' : ''}`}
+                    onClick={() => setPace('slow')}
+                  >
+                    ゆっくり
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={pace === 'normal'}
+                    className={`pace-btn ${pace === 'normal' ? 'is-active' : ''}`}
+                    onClick={() => setPace('normal')}
+                  >
+                    ふつう
+                  </button>
+                </div>
               </div>
 
               <div className="timer-actions">
@@ -263,6 +316,34 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
               />
             </div>
           </section>
+
+          {/* Key metrics */}
+          <div className="metrics-grid">
+            <div className="metric-box">
+              <div className="metric-label">
+                <Repeat size={14} />
+                <span>目安の回数・時間</span>
+              </div>
+              <div className="metric-value">{exercise.reps}</div>
+            </div>
+            <div className="metric-box">
+              <div className="metric-label">
+                <Clock size={14} />
+                <span>セット数 / 所要目安</span>
+              </div>
+              <div className="metric-value">
+                {exercise.sets}
+                <span className="metric-sub"> / 約{exercise.estimatedMinutes}分</span>
+              </div>
+            </div>
+            <div className="metric-box metric-box-wide">
+              <div className="metric-label">
+                <Dumbbell size={14} />
+                <span>必要な道具</span>
+              </div>
+              <div className="metric-value">{exercise.equipment}</div>
+            </div>
+          </div>
 
           {/* Target Muscles */}
           <section className="detail-section">
